@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
   type ChangeEvent,
   type ReactNode,
@@ -35,6 +36,9 @@ export const DogProfile = ({ children }: DogProfileProps) => {
   const [weightDraft, setWeightDraft] = useState("");
   const [detailsError, setDetailsError] = useState<string | null>(null);
   const [isSavingDetails, setIsSavingDetails] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [isSavingPhoto, setIsSavingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [photoResult, setPhotoResult] = useState<{
     path: string;
     url: string | null;
@@ -193,6 +197,126 @@ export const DogProfile = ({ children }: DogProfileProps) => {
     }
   };
 
+  const handleProfilePhotoChange = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const input = event.currentTarget;
+    const photo = input.files?.[0] ?? null;
+    input.value = "";
+
+    if (!photo) return;
+
+    setPhotoError(null);
+    if (!allowedImageTypes.includes(photo.type)) {
+      setPhotoError("Bilden måste vara JPG, PNG eller WebP.");
+      return;
+    }
+
+    if (photo.size > maxImageSize) {
+      setPhotoError("Bilden får vara högst 5 MB.");
+      return;
+    }
+
+    setIsSavingPhoto(true);
+    let uploadedPhotoPath: string | null = null;
+
+    try {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError) {
+        throw new Error(userError.message);
+      }
+
+      if (!user) {
+        throw new Error("Du måste vara inloggad för att spara en bild.");
+      }
+
+      const extensionByType: Record<string, string> = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+      };
+      uploadedPhotoPath = `${user.id}/${crypto.randomUUID()}.${extensionByType[photo.type]}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from(bucketName)
+        .upload(uploadedPhotoPath, photo, {
+          cacheControl: "3600",
+          contentType: photo.type,
+          upsert: false,
+        });
+
+      if (uploadError) {
+        throw new Error(uploadError.message);
+      }
+
+      const { data, error: updateError } = await supabase
+        .from("dogs")
+        .update({ photo_path: uploadedPhotoPath })
+        .eq("id", dog.id)
+        .select("id, name, birth_date, breed, weight_kg, photo_path")
+        .single();
+
+      if (updateError) {
+        throw new Error(updateError.message);
+      }
+
+      const previousPhotoPath = dog.photo_path;
+      uploadedPhotoPath = null;
+      setDog(data);
+
+      if (previousPhotoPath) {
+        try {
+          const { error: removeError } = await supabase.storage
+            .from(bucketName)
+            .remove([previousPhotoPath]);
+
+          if (removeError) {
+            setPhotoError(
+              `Profilbilden byttes, men den gamla bilden kunde inte tas bort: ${removeError.message}`,
+            );
+          }
+        } catch (error: unknown) {
+          setPhotoError(
+            `Profilbilden byttes, men den gamla bilden kunde inte tas bort: ${
+              error instanceof Error ? error.message : "okänt fel"
+            }`,
+          );
+        }
+      }
+    } catch (error: unknown) {
+      let message =
+        error instanceof Error
+          ? error.message
+          : "Kunde inte spara hundens profilbild.";
+
+      if (uploadedPhotoPath) {
+        try {
+          const { error: cleanupError } = await supabase.storage
+            .from(bucketName)
+            .remove([uploadedPhotoPath]);
+
+          if (cleanupError) {
+            message += ` Den uppladdade bilden kunde inte städas bort: ${cleanupError.message}`;
+          }
+        } catch (cleanupError: unknown) {
+          message += ` Den uppladdade bilden kunde inte städas bort: ${
+            cleanupError instanceof Error
+              ? cleanupError.message
+              : "okänt fel"
+          }`;
+        }
+      }
+
+      setPhotoError(message);
+    } finally {
+      setIsSavingPhoto(false);
+    }
+  };
+
   return (
     <>
       <section className="dog-profile-card" aria-label="Hundprofil">
@@ -214,6 +338,31 @@ export const DogProfile = ({ children }: DogProfileProps) => {
           <p>
             Vikt: {dog.weight_kg ? `${dog.weight_kg} kg` : "Inte angiven"}
           </p>
+          <input
+            ref={photoInputRef}
+            className="dog-photo-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Välj hundens profilbild"
+            onChange={(event) => void handleProfilePhotoChange(event)}
+          />
+          <button
+            type="button"
+            className="dog-photo-button"
+            onClick={() => photoInputRef.current?.click()}
+            disabled={isSavingPhoto}
+          >
+            {isSavingPhoto
+              ? "Sparar bild..."
+              : dog.photo_path
+                ? "Byt profilbild"
+                : "Lägg till profilbild"}
+          </button>
+          {photoError && (
+            <p className="dog-photo-error" role="alert">
+              {photoError}
+            </p>
+          )}
           {isEditingDetails ? (
             <form className="dog-breed-form" onSubmit={handleDetailsSubmit}>
               <label htmlFor="dog-existing-breed">Ras</label>
