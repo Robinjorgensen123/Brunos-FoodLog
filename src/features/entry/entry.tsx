@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { LogEntry, LogType } from "../../interface/interface";
 import { supabase } from "../../lib/supabase";
+import { prepareImageForUpload } from "../../lib/prepareImageForUpload";
 import {
   findPotentialPatterns,
   isDigestiveIssue,
@@ -143,19 +144,6 @@ export const Entry = ({ dogId }: EntryProps) => {
     const productPhoto =
       photoField instanceof File && photoField.size > 0 ? photoField : null;
 
-    if (
-      productPhoto &&
-      !["image/jpeg", "image/png", "image/webp"].includes(productPhoto.type)
-    ) {
-      setSaveError("Förpackningsbilden måste vara JPG, PNG eller WebP.");
-      return;
-    }
-
-    if (productPhoto && productPhoto.size > 5 * 1024 * 1024) {
-      setSaveError("Förpackningsbilden får vara högst 5 MB.");
-      return;
-    }
-
     const newLog = {
       dog_id: dogId,
       event_type: selectedType,
@@ -198,8 +186,24 @@ export const Entry = ({ dogId }: EntryProps) => {
             )
           : null;
       let productPhotoPath = savedProduct?.photoPath ?? null;
+      const uploadProductPhoto = productPhoto
+        ? await prepareImageForUpload(productPhoto)
+        : null;
 
-      if (productPhoto) {
+      if (
+        uploadProductPhoto &&
+        !["image/jpeg", "image/png", "image/webp"].includes(
+            uploadProductPhoto.type,
+        )
+      ) {
+        throw new Error("Bilden måste vara JPG, PNG, WebP eller HEIC/HEIF.");
+      }
+
+      if (uploadProductPhoto && uploadProductPhoto.size > 5 * 1024 * 1024) {
+        throw new Error("Förpackningsbilden får vara högst 5 MB.");
+      }
+
+      if (uploadProductPhoto) {
         const {
           data: { user },
           error: userError,
@@ -218,12 +222,12 @@ export const Entry = ({ dogId }: EntryProps) => {
           "image/png": "png",
           "image/webp": "webp",
         };
-        const imagePath = `${user.id}/${crypto.randomUUID()}.${extensionByType[productPhoto.type]}`;
+        const imagePath = `${user.id}/${crypto.randomUUID()}.${extensionByType[uploadProductPhoto.type]}`;
         const { error: uploadError } = await supabase.storage
           .from("dog-photos")
-          .upload(imagePath, productPhoto, {
+          .upload(imagePath, uploadProductPhoto, {
             cacheControl: "3600",
-            contentType: productPhoto.type,
+            contentType: uploadProductPhoto.type,
             upsert: false,
           });
 
@@ -707,7 +711,7 @@ const ProductFields = ({
         ref={imageInput}
         name="product_photo"
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/*"
         onChange={handleImageChange}
       />
       {previewUrl ? (

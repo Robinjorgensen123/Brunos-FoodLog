@@ -7,6 +7,7 @@ import {
   type SubmitEvent,
 } from "react";
 import { supabase } from "../../lib/supabase";
+import { prepareImageForUpload } from "../../lib/prepareImageForUpload";
 import "./dogProfile.css";
 
 interface Dog {
@@ -32,6 +33,8 @@ export const DogProfile = ({ children }: DogProfileProps) => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [isEditingDetails, setIsEditingDetails] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [birthDateDraft, setBirthDateDraft] = useState("");
   const [breedDraft, setBreedDraft] = useState("");
   const [weightDraft, setWeightDraft] = useState("");
   const [detailsError, setDetailsError] = useState<string | null>(null);
@@ -44,6 +47,7 @@ export const DogProfile = ({ children }: DogProfileProps) => {
     url: string | null;
     error: string | null;
   } | null>(null);
+  const maxBirthDate = getDateInputValue(new Date());
 
   useEffect(() => {
     let isMounted = true;
@@ -155,8 +159,22 @@ export const DogProfile = ({ children }: DogProfileProps) => {
 
   const handleDetailsSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const name = nameDraft.trim();
+    const birthDate = birthDateDraft.trim();
     const breed = breedDraft.trim();
     const parsedWeight = weightDraft.trim() ? Number(weightDraft) : null;
+
+    if (!name) {
+      setDetailsError("Skriv hundens namn.");
+      return;
+    }
+
+    if (!birthDate || birthDate > maxBirthDate) {
+      setDetailsError(
+        "Ange ett giltigt födelsedatum som inte ligger i framtiden.",
+      );
+      return;
+    }
 
     if (!breed) {
       setDetailsError("Skriv hundens ras.");
@@ -177,7 +195,12 @@ export const DogProfile = ({ children }: DogProfileProps) => {
     try {
       const { data, error } = await supabase
         .from("dogs")
-        .update({ breed, weight_kg: parsedWeight })
+        .update({
+          name,
+          birth_date: birthDate,
+          breed,
+          weight_kg: parsedWeight,
+        })
         .eq("id", dog.id)
         .select("id, name, birth_date, breed, weight_kg, photo_path")
         .single();
@@ -207,20 +230,21 @@ export const DogProfile = ({ children }: DogProfileProps) => {
     if (!photo) return;
 
     setPhotoError(null);
-    if (!allowedImageTypes.includes(photo.type)) {
-      setPhotoError("Bilden måste vara JPG, PNG eller WebP.");
-      return;
-    }
-
-    if (photo.size > maxImageSize) {
-      setPhotoError("Bilden får vara högst 5 MB.");
-      return;
-    }
-
     setIsSavingPhoto(true);
     let uploadedPhotoPath: string | null = null;
 
     try {
+      const uploadPhoto = await prepareImageForUpload(photo);
+      if (!allowedImageTypes.includes(uploadPhoto.type)) {
+        throw new Error(
+          "Bilden måste vara JPG, PNG, WebP eller en HEIC/HEIF-bild som går att konvertera.",
+        );
+      }
+
+      if (uploadPhoto.size > maxImageSize) {
+        throw new Error("Bilden får vara högst 5 MB.");
+      }
+
       const {
         data: { user },
         error: userError,
@@ -239,13 +263,13 @@ export const DogProfile = ({ children }: DogProfileProps) => {
         "image/png": "png",
         "image/webp": "webp",
       };
-      uploadedPhotoPath = `${user.id}/${crypto.randomUUID()}.${extensionByType[photo.type]}`;
+      uploadedPhotoPath = `${user.id}/${crypto.randomUUID()}.${extensionByType[uploadPhoto.type]}`;
 
       const { error: uploadError } = await supabase.storage
         .from(bucketName)
-        .upload(uploadedPhotoPath, photo, {
+        .upload(uploadedPhotoPath, uploadPhoto, {
           cacheControl: "3600",
-          contentType: photo.type,
+          contentType: uploadPhoto.type,
           upsert: false,
         });
 
@@ -342,7 +366,7 @@ export const DogProfile = ({ children }: DogProfileProps) => {
             ref={photoInputRef}
             className="dog-photo-input"
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/*"
             aria-label="Välj hundens profilbild"
             onChange={(event) => void handleProfilePhotoChange(event)}
           />
@@ -365,6 +389,26 @@ export const DogProfile = ({ children }: DogProfileProps) => {
           )}
           {isEditingDetails ? (
             <form className="dog-breed-form" onSubmit={handleDetailsSubmit}>
+              <label htmlFor="dog-existing-name">Hundens namn</label>
+              <input
+                id="dog-existing-name"
+                type="text"
+                maxLength={100}
+                value={nameDraft}
+                required
+                onChange={(event) => setNameDraft(event.target.value)}
+              />
+              <label htmlFor="dog-existing-birth-date">
+                Födelsedatum (ändra detta för att justera åldern)
+              </label>
+              <input
+                id="dog-existing-birth-date"
+                type="date"
+                max={maxBirthDate}
+                value={birthDateDraft}
+                required
+                onChange={(event) => setBirthDateDraft(event.target.value)}
+              />
               <label htmlFor="dog-existing-breed">Ras</label>
               <input
                 id="dog-existing-breed"
@@ -389,6 +433,8 @@ export const DogProfile = ({ children }: DogProfileProps) => {
               <button
                 type="button"
                 onClick={() => {
+                  setNameDraft(dog.name);
+                  setBirthDateDraft(dog.birth_date);
                   setBreedDraft(dog.breed ?? "");
                   setWeightDraft(dog.weight_kg?.toString() ?? "");
                   setIsEditingDetails(false);
@@ -402,6 +448,8 @@ export const DogProfile = ({ children }: DogProfileProps) => {
             <button
               type="button"
               onClick={() => {
+                setNameDraft(dog.name);
+                setBirthDateDraft(dog.birth_date);
                 setBreedDraft(dog.breed ?? "");
                 setWeightDraft(dog.weight_kg?.toString() ?? "");
                 setIsEditingDetails(true);
@@ -435,7 +483,7 @@ const DogRegistration = ({ onRegistered }: DogRegistrationProps) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const now = new Date();
-  const maxBirthDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const maxBirthDate = getDateInputValue(now);
 
   useEffect(
     () => () => {
@@ -476,21 +524,22 @@ const DogRegistration = ({ onRegistered }: DogRegistrationProps) => {
       return;
     }
 
-    if (photo && !allowedImageTypes.includes(photo.type)) {
-      setErrorMessage("Bilden måste vara JPG, PNG eller WebP.");
-      return;
-    }
-
-    if (photo && photo.size > maxImageSize) {
-      setErrorMessage("Bilden får vara högst 5 MB.");
-      return;
-    }
-
     setIsSubmitting(true);
     let uploadedPhotoPath: string | null = null;
 
     try {
-      if (photo) {
+      const uploadPhoto = photo ? await prepareImageForUpload(photo) : null;
+      if (uploadPhoto && !allowedImageTypes.includes(uploadPhoto.type)) {
+        throw new Error(
+          "Bilden måste vara JPG, PNG, WebP eller en HEIC/HEIF-bild som går att konvertera.",
+        );
+      }
+
+      if (uploadPhoto && uploadPhoto.size > maxImageSize) {
+        throw new Error("Bilden får vara högst 5 MB.");
+      }
+
+      if (uploadPhoto) {
         const {
           data: { user },
           error: userError,
@@ -509,13 +558,13 @@ const DogRegistration = ({ onRegistered }: DogRegistrationProps) => {
           "image/png": "png",
           "image/webp": "webp",
         };
-        uploadedPhotoPath = `${user.id}/${crypto.randomUUID()}.${extensionByType[photo.type]}`;
+        uploadedPhotoPath = `${user.id}/${crypto.randomUUID()}.${extensionByType[uploadPhoto.type]}`;
 
         const { error: uploadError } = await supabase.storage
           .from(bucketName)
-          .upload(uploadedPhotoPath, photo, {
+          .upload(uploadedPhotoPath, uploadPhoto, {
             cacheControl: "3600",
-            contentType: photo.type,
+            contentType: uploadPhoto.type,
             upsert: false,
           });
 
@@ -651,7 +700,7 @@ const DogRegistration = ({ onRegistered }: DogRegistrationProps) => {
           id="dog-photo"
           name="photo"
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/*"
           onChange={handlePhotoChange}
         />
         {previewUrl && (
@@ -678,3 +727,8 @@ const formatBirthDate = (birthDate: string) =>
     month: "long",
     day: "numeric",
   });
+
+const getDateInputValue = (date: Date) => {
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return localDate.toISOString().slice(0, 10);
+};

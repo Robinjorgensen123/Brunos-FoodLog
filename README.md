@@ -2,8 +2,10 @@
 
 En hunddagbok för att registrera måltider, godis och ben, avföring, sådant
 hunden hittar ute samt beteenden. Hundprofilen innehåller namn, födelsedatum,
-ras, vikt och valfri bild. Loggar sparas per hund i Supabase. Statistiken kan
-visa de senaste 30, 90 eller 365 dagarna.
+ras, vikt och valfri bild. Uppgifterna och bilden kan ändras efter
+registrering. HEIC- och HEIF-bilder från iPhone konverteras automatiskt till
+JPEG vid uppladdning. Loggar sparas per hund i Supabase. Statistiken kan visa
+de senaste 30, 90 eller 365 dagarna.
 
 Navigeringen skiljer på dagboken och den enklare statistiksidan. Den visar
 fördelning av avföringens konsistens och automatiskt jämför hur ofta en viss
