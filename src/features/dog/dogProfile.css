@@ -95,6 +95,31 @@
   font-size: 32px;
 }
 
+.dog-breed-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  text-align: left;
+}
+
+.dog-breed-form label {
+  color: var(--text-h);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dog-breed-form button,
+.dog-profile-card > div > p button {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  cursor: pointer;
+}
+
 .dog-profile-photo-placeholder {
   display: grid;
   place-items: center;
@@ -116,6 +141,21 @@
 @media (max-width: 520px) {
   .dog-profile-card {
     flex-direction: column;
+    gap: 12px;
+    padding: 18px 12px;
     text-align: center;
+  }
+
+  .dog-profile-photo {
+    width: 96px;
+    height: 96px;
+  }
+
+  .dog-registration-page {
+    padding: 16px;
+  }
+
+  .dog-registration-card {
+    padding: 24px 20px;
   }
 }

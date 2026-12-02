@@ -1,10 +1,17 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router";
 import { Login } from "./features/auth/login";
 import { DogProfile } from "./features/dog/dogProfile";
 import { Entry } from "./features/entry/entry";
 import { supabase } from "./lib/supabase";
+import "./features/navigation.css";
+
+const Statistics = lazy(() =>
+  import("./features/entry/statistics").then((module) => ({
+    default: module.Statistics,
+  })),
+);
 
 export const App = () => {
   const [session, setSession] = useState<Session | null>(null);
@@ -67,13 +74,9 @@ export const App = () => {
               }
             />
             <Route
-              path="/"
+              path="/*"
               element={
-                session ? (
-                  <AuthenticatedHome />
-                ) : (
-                  <Navigate to="/login" replace />
-                )
+                session ? <AuthenticatedHome /> : <Navigate to="/login" replace />
               }
             />
             <Route path="*" element={<Navigate to="/" replace />} />
@@ -109,17 +112,40 @@ const AuthenticatedHome = () => {
   return (
     <div className="authenticated-page">
       <header className="authenticated-header">
-        {signOutError && <p role="alert">{signOutError}</p>}
-        <button
-          type="button"
-          onClick={handleSignOut}
-          disabled={isSigningOut}
-        >
-          {isSigningOut ? "Loggar ut..." : "Logga ut"}
-        </button>
+        <nav className="app-navigation" aria-label="Huvudmeny">
+          <div className="app-navigation-links">
+            <NavLink to="/" end>
+              Dagbok
+            </NavLink>
+            <NavLink to="/statistics">Statistik</NavLink>
+          </div>
+          <div className="app-navigation-account">
+            {signOutError && <p role="alert">{signOutError}</p>}
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={isSigningOut}
+            >
+              {isSigningOut ? "Loggar ut..." : "Logga ut"}
+            </button>
+          </div>
+        </nav>
       </header>
       <DogProfile>
-        <Entry />
+        {(dog) => (
+          <Routes>
+            <Route path="/" element={<Entry dogId={dog.id} />} />
+            <Route
+              path="/statistics"
+              element={
+                <Suspense fallback={<p>Hämtar statistikvyn...</p>}>
+                  <Statistics dogId={dog.id} />
+                </Suspense>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        )}
       </DogProfile>
     </div>
   );

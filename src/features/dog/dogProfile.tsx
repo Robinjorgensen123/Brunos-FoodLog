@@ -12,11 +12,13 @@ interface Dog {
   id: string;
   name: string;
   birth_date: string;
+  breed: string | null;
+  weight_kg: number | null;
   photo_path: string | null;
 }
 
 interface DogProfileProps {
-  children: ReactNode;
+  children: (dog: Dog) => ReactNode;
 }
 
 const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
@@ -28,6 +30,11 @@ export const DogProfile = ({ children }: DogProfileProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const [isEditingDetails, setIsEditingDetails] = useState(false);
+  const [breedDraft, setBreedDraft] = useState("");
+  const [weightDraft, setWeightDraft] = useState("");
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+  const [isSavingDetails, setIsSavingDetails] = useState(false);
   const [photoResult, setPhotoResult] = useState<{
     path: string;
     url: string | null;
@@ -44,7 +51,7 @@ export const DogProfile = ({ children }: DogProfileProps) => {
       try {
         const { data, error } = await supabase
           .from("dogs")
-          .select("id, name, birth_date, photo_path")
+          .select("id, name, birth_date, breed, weight_kg, photo_path")
           .maybeSingle();
 
         if (error) {
@@ -142,6 +149,50 @@ export const DogProfile = ({ children }: DogProfileProps) => {
   const currentPhotoResult =
     photoResult?.path === dog.photo_path ? photoResult : null;
 
+  const handleDetailsSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const breed = breedDraft.trim();
+    const parsedWeight = weightDraft.trim() ? Number(weightDraft) : null;
+
+    if (!breed) {
+      setDetailsError("Skriv hundens ras.");
+      return;
+    }
+
+    if (
+      parsedWeight !== null &&
+      (!Number.isFinite(parsedWeight) || parsedWeight <= 0)
+    ) {
+      setDetailsError("Ange en vikt som är större än noll.");
+      return;
+    }
+
+    setDetailsError(null);
+    setIsSavingDetails(true);
+
+    try {
+      const { data, error } = await supabase
+        .from("dogs")
+        .update({ breed, weight_kg: parsedWeight })
+        .eq("id", dog.id)
+        .select("id, name, birth_date, breed, weight_kg, photo_path")
+        .single();
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      setDog(data);
+      setIsEditingDetails(false);
+    } catch (error: unknown) {
+      setDetailsError(
+        error instanceof Error ? error.message : "Kunde inte spara uppgifterna.",
+      );
+    } finally {
+      setIsSavingDetails(false);
+    }
+  };
+
   return (
     <>
       <section className="dog-profile-card" aria-label="Hundprofil">
@@ -159,12 +210,63 @@ export const DogProfile = ({ children }: DogProfileProps) => {
         <div>
           <h1>{dog.name}</h1>
           <p>Född {formatBirthDate(dog.birth_date)}</p>
+          <p>Ras: {dog.breed || "Inte angiven"}</p>
+          <p>
+            Vikt: {dog.weight_kg ? `${dog.weight_kg} kg` : "Inte angiven"}
+          </p>
+          {isEditingDetails ? (
+            <form className="dog-breed-form" onSubmit={handleDetailsSubmit}>
+              <label htmlFor="dog-existing-breed">Ras</label>
+              <input
+                id="dog-existing-breed"
+                value={breedDraft}
+                maxLength={100}
+                required
+                onChange={(event) => setBreedDraft(event.target.value)}
+              />
+              <label htmlFor="dog-existing-weight">Vikt i kg (valfritt)</label>
+              <input
+                id="dog-existing-weight"
+                type="number"
+                min="0.1"
+                step="0.1"
+                value={weightDraft}
+                onChange={(event) => setWeightDraft(event.target.value)}
+              />
+              {detailsError && <p role="alert">{detailsError}</p>}
+              <button type="submit" disabled={isSavingDetails}>
+                {isSavingDetails ? "Sparar..." : "Spara uppgifter"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBreedDraft(dog.breed ?? "");
+                  setWeightDraft(dog.weight_kg?.toString() ?? "");
+                  setIsEditingDetails(false);
+                  setDetailsError(null);
+                }}
+              >
+                Avbryt
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setBreedDraft(dog.breed ?? "");
+                setWeightDraft(dog.weight_kg?.toString() ?? "");
+                setIsEditingDetails(true);
+              }}
+            >
+              Ändra hunduppgifter
+            </button>
+          )}
           {currentPhotoResult?.error && (
             <p role="alert">{currentPhotoResult.error}</p>
           )}
         </div>
       </section>
-      {children}
+      {children(dog)}
     </>
   );
 };
@@ -176,6 +278,8 @@ interface DogRegistrationProps {
 const DogRegistration = ({ onRegistered }: DogRegistrationProps) => {
   const [name, setName] = useState("");
   const [birthDate, setBirthDate] = useState("");
+  const [breed, setBreed] = useState("");
+  const [weight, setWeight] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -198,8 +302,23 @@ const DogRegistration = ({ onRegistered }: DogRegistrationProps) => {
     setErrorMessage(null);
 
     const trimmedName = name.trim();
+    const trimmedBreed = breed.trim();
     if (!trimmedName) {
       setErrorMessage("Skriv hundens namn.");
+      return;
+    }
+
+    if (!trimmedBreed) {
+      setErrorMessage("Skriv hundens ras.");
+      return;
+    }
+
+    const parsedWeight = weight.trim() ? Number(weight) : null;
+    if (
+      parsedWeight !== null &&
+      (!Number.isFinite(parsedWeight) || parsedWeight <= 0)
+    ) {
+      setErrorMessage("Ange en vikt som är större än noll.");
       return;
     }
 
@@ -261,9 +380,11 @@ const DogRegistration = ({ onRegistered }: DogRegistrationProps) => {
         .insert({
           name: trimmedName,
           birth_date: birthDate,
+          breed: trimmedBreed,
+          weight_kg: parsedWeight,
           photo_path: uploadedPhotoPath,
         })
-        .select("id, name, birth_date, photo_path")
+        .select("id, name, birth_date, breed, weight_kg, photo_path")
         .single();
 
       if (error) {
@@ -339,6 +460,30 @@ const DogRegistration = ({ onRegistered }: DogRegistrationProps) => {
           required
           value={name}
           onChange={(event) => setName(event.target.value)}
+        />
+
+        <label htmlFor="dog-breed">Ras</label>
+        <input
+          id="dog-breed"
+          name="breed"
+          type="text"
+          autoComplete="off"
+          maxLength={100}
+          required
+          value={breed}
+          onChange={(event) => setBreed(event.target.value)}
+        />
+
+        <label htmlFor="dog-weight">Vikt i kg (valfritt)</label>
+        <input
+          id="dog-weight"
+          name="weight"
+          type="number"
+          min="0.1"
+          step="0.1"
+          placeholder="Exempel: 12,5"
+          value={weight}
+          onChange={(event) => setWeight(event.target.value)}
         />
 
         <label htmlFor="dog-birth-date">Födelsedatum</label>

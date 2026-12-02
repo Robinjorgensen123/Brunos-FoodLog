@@ -1,75 +1,35 @@
-# React + TypeScript + Vite
+# Brunos matlogg
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+En hunddagbok för att registrera måltider, godis och ben, avföring, sådant
+hunden hittar ute samt beteenden. Hundprofilen innehåller namn, födelsedatum,
+ras, vikt och valfri bild. Loggar sparas per hund i Supabase. Statistiken kan
+visa de senaste 30, 90 eller 365 dagarna.
 
-Currently, two official plugins are available:
+Navigeringen skiljer på dagboken och den enklare statistiksidan. Den visar
+fördelning av avföringens konsistens och automatiskt jämför hur ofta en viss
+mat, ett godis, intag ute eller beteende följs av lös/vattnig avföring inom 48
+timmar eller ett loggat magbesvär. Dagboken flaggar automatiskt möjliga
+samband när datan räcker; utan jämförelsegrupp visas en preliminär signal vid
+upprepade besvär efter samma händelse. Resultaten är ledtrådar, inte diagnos
+eller bevis på orsakssamband.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+På statistiksidan går det att slå på en förhandsvisning med exempeldata. Den
+visas bara lokalt och sparas inte i databasen.
 
-## React Compiler
+Måltider och godis kan sparas med märke och förpackningsbild. Tidigare
+registrerade produkter finns som snabba val i formuläret.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Kom igång
 
-## Expanding the ESLint configuration
+1. Skapa `.env` med `VITE_SUPABASE_URL` och `VITE_SUPABASE_PUBLISHABLE_KEY`.
+2. Kör SQL-migreringarna i `supabase/migrations/` i datumordning i Supabase.
+3. Installera beroenden med `npm install` och starta lokalt med `npm run dev`.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Lägg till på iPhone
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+Publicera appen på en HTTPS-adress. Öppna adressen i Safari på iPhone, tryck på
+**Dela** och välj **Lägg till på hemskärmen**. Om alternativet **Öppna som
+webbapp** visas kan det aktiveras innan du trycker på **Lägg till**.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
-
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+Ikonen och appnamnet visas på hemskärmen. Appen är fortfarande en webbsida och
+behöver internetanslutning för att hämta och spara loggar.
