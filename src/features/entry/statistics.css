@@ -17,6 +17,7 @@
 .statistics-heading h1 {
   margin: 0;
   font-size: 34px;
+  letter-spacing: -0.8px;
 }
 
 .statistics-heading label {
@@ -41,13 +42,21 @@
   min-height: 40px;
   padding: 8px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--bg);
   color: var(--text-h);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    transform 150ms ease;
+}
+
+.statistics-example-toggle:hover {
+  border-color: var(--accent-border);
 }
 
 .statistics-example-toggle[aria-pressed="true"] {
@@ -59,7 +68,7 @@
   min-width: 180px;
   padding: 9px 11px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--bg);
   color: var(--text-h);
   font: inherit;
@@ -79,8 +88,9 @@
   gap: 12px;
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--bg);
+  box-shadow: var(--shadow);
 }
 
 .statistics-panel h2 {
@@ -97,9 +107,21 @@
 
 .statistics-summary p {
   padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
   font-size: 14px;
+  box-shadow: none;
+}
+
+.statistics-summary p:nth-child(2) {
+  border-color: var(--border);
+  background: var(--bg);
+}
+
+.statistics-summary p:nth-child(3) {
+  border-color: var(--border);
+  background: var(--bg);
 }
 
 .statistics-summary strong {
@@ -113,7 +135,7 @@
   padding: 14px 16px;
   border: 1px solid #d97706;
   border-left-width: 5px;
-  border-radius: 10px;
+  border-radius: 16px;
   background: #fffbeb;
   color: #78350f;
   font-size: 14px;
@@ -182,7 +204,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #86a88a;
+  background: #73b58a;
 }
 
 .statistics-bar span.is-flagged {
@@ -246,15 +268,17 @@
 }
 
 .statistics-panel button {
+  min-height: 44px;
   width: fit-content;
   padding: 9px 13px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--accent);
   color: white;
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  box-shadow: none;
 }
 
 @media (max-width: 560px) {
@@ -279,6 +303,7 @@
 
   .statistics-panel {
     padding: 16px;
+    border-radius: 18px;
   }
 
   .statistics-consistency-row {

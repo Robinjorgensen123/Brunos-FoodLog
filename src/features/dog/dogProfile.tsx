@@ -447,6 +447,7 @@ export const DogProfile = ({ children }: DogProfileProps) => {
           ) : (
             <button
               type="button"
+              className="dog-edit-details-button"
               onClick={() => {
                 setNameDraft(dog.name);
                 setBirthDateDraft(dog.birth_date);
@@ -455,6 +456,20 @@ export const DogProfile = ({ children }: DogProfileProps) => {
                 setIsEditingDetails(true);
               }}
             >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                fill="none"
+                className="dog-edit-details-icon"
+              >
+                <path
+                  d="m12.8 3.2 4 4M3 17l3.8-.8L16.5 6.5a1.8 1.8 0 0 0-2.5-2.5L4.3 13.2 3 17Z"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
               Ändra hunduppgifter
             </button>
           )}

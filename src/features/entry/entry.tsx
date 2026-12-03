@@ -31,6 +31,8 @@ interface SavedProduct {
   brand: string | null;
   name: string;
   photoPath: string | null;
+  amount: number | null;
+  amountUnit: string | null;
 }
 
 const logTypes: { value: LogType; label: string }[] = [
@@ -76,6 +78,8 @@ export const Entry = ({ dogId }: EntryProps) => {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
+  const [quickFillProduct, setQuickFillProduct] =
+    useState<SavedProduct | null>(null);
 
   useEffect(() => {
     const updateMaxEventAt = () => setMaxEventAt(toLocalDateTime(new Date()));
@@ -89,6 +93,8 @@ export const Entry = ({ dogId }: EntryProps) => {
   const selectedLogDay = logDays.find(
     (day) => day.dateKey === selectedLogDate,
   );
+  const quickFillForSelectedType =
+    quickFillProduct?.eventType === selectedType ? quickFillProduct : null;
   const latestMeal = logs.find((log) => log.event_type === "meal");
   const latestTreat = logs.find((log) => log.event_type === "treat");
   const recentLogs = useMemo(
@@ -267,6 +273,7 @@ export const Entry = ({ dogId }: EntryProps) => {
             new Date(first.event_at).getTime(),
         ),
       );
+      setQuickFillProduct(null);
       form.reset();
       setFormKey((key) => key + 1);
       setEventAt(toLocalDateTime(new Date()));
@@ -296,6 +303,12 @@ export const Entry = ({ dogId }: EntryProps) => {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleQuickFill = (product: SavedProduct) => {
+    setSaveError(null);
+    setQuickFillProduct(product);
+    setFormKey((key) => key + 1);
   };
 
   return (
@@ -347,7 +360,10 @@ export const Entry = ({ dogId }: EntryProps) => {
               aria-pressed={selectedType === type.value}
               className={selectedType === type.value ? "is-selected" : ""}
               onClick={() => {
-                setSelectedType(type.value);
+                if (selectedType !== type.value) {
+                  setSelectedType(type.value);
+                  setQuickFillProduct(null);
+                }
                 setSaveError(null);
               }}
             >
@@ -356,6 +372,39 @@ export const Entry = ({ dogId }: EntryProps) => {
           ))}
         </div>
         <form key={formKey} className="entry-form" onSubmit={handleSubmit}>
+          {(selectedType === "meal" || selectedType === "treat") &&
+            savedProducts.some(
+              (product) => product.eventType === selectedType,
+            ) && (
+              <section
+                className="entry-quick-save"
+                aria-label="Fyll i från tidigare produkter"
+              >
+                <p className="entry-quick-save-label">
+                  Välj en tidigare{" "}
+                  {selectedType === "meal" ? "måltid" : "godis"} för att fylla
+                  i formuläret
+                </p>
+                <div className="entry-quick-save-buttons">
+                  {savedProducts
+                    .filter((product) => product.eventType === selectedType)
+                    .map((product) => (
+                      <button
+                        key={product.key}
+                        type="button"
+                        disabled={isSaving}
+                        onClick={() => handleQuickFill(product)}
+                      >
+                        {product.brand ? `${product.brand} · ` : ""}
+                        {product.name}
+                        {product.amount
+                          ? ` · ${product.amount} ${product.amountUnit ?? "g"}`
+                          : ""}
+                      </button>
+                    ))}
+                </div>
+              </section>
+            )}
           <label htmlFor="log-time">Datum och klockslag</label>
           <input
             id="log-time"
@@ -374,10 +423,19 @@ export const Entry = ({ dogId }: EntryProps) => {
                 eventType="meal"
                 savedProducts={savedProducts}
                 latestLog={latestMeal}
+                initialProduct={quickFillForSelectedType}
               />
               <AmountFields
-                defaultAmount={latestMeal?.amount}
-                defaultUnit={latestMeal?.amount_unit}
+                defaultAmount={
+                  quickFillForSelectedType
+                    ? quickFillForSelectedType.amount
+                    : latestMeal?.amount
+                }
+                defaultUnit={
+                  quickFillForSelectedType
+                    ? quickFillForSelectedType.amountUnit
+                    : latestMeal?.amount_unit
+                }
               />
               <label htmlFor="meal-accessories">
                 Tillbehör, medicin eller tillskott (valfritt)
@@ -400,10 +458,19 @@ export const Entry = ({ dogId }: EntryProps) => {
                 eventType="treat"
                 savedProducts={savedProducts}
                 latestLog={latestTreat}
+                initialProduct={quickFillForSelectedType}
               />
               <AmountFields
-                defaultAmount={latestTreat?.amount}
-                defaultUnit={latestTreat?.amount_unit}
+                defaultAmount={
+                  quickFillForSelectedType
+                    ? quickFillForSelectedType.amount
+                    : latestTreat?.amount
+                }
+                defaultUnit={
+                  quickFillForSelectedType
+                    ? quickFillForSelectedType.amountUnit
+                    : latestTreat?.amount_unit
+                }
               />
             </>
           )}
@@ -587,20 +654,25 @@ const ProductFields = ({
   eventType,
   savedProducts,
   latestLog,
+  initialProduct,
 }: {
   eventType: "meal" | "treat";
   savedProducts: SavedProduct[];
   latestLog: LogEntry | undefined;
+  initialProduct: SavedProduct | null;
 }) => {
   const [productName, setProductName] = useState(
-    eventType === "meal"
-      ? latestLog?.food_name ?? ""
-      : latestLog?.description ?? "",
+    initialProduct?.name ??
+      (eventType === "meal"
+        ? latestLog?.food_name ?? ""
+        : latestLog?.description ?? ""),
   );
   const [productBrand, setProductBrand] = useState(
-    latestLog?.product_brand ?? "",
+    initialProduct?.brand ?? latestLog?.product_brand ?? "",
   );
-  const [selectedProductKey, setSelectedProductKey] = useState("");
+  const [selectedProductKey, setSelectedProductKey] = useState(
+    initialProduct?.key ?? "",
+  );
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const productNameField = eventType === "meal" ? "food_name" : "description";
@@ -874,6 +946,8 @@ const getSavedProducts = (logs: LogEntry[]): SavedProduct[] => {
         brand,
         name,
         photoPath: log.product_photo_path,
+        amount: log.amount,
+        amountUnit: log.amount_unit,
       });
     } else if (!existing.photoPath && log.product_photo_path) {
       existing.photoPath = log.product_photo_path;

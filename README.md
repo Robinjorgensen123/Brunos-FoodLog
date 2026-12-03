@@ -19,7 +19,8 @@ På statistiksidan går det att slå på en förhandsvisning med exempeldata. De
 visas bara lokalt och sparas inte i databasen.
 
 Måltider och godis kan sparas med märke och förpackningsbild. Tidigare
-registrerade produkter finns som snabba val i formuläret.
+registrerade produkter finns som snabbknappar som sparar en ny logg med den
+senast använda mängden och aktuell tid.
 
 ## Kom igång
 
