@@ -69,10 +69,20 @@ export const Entry = ({ dogId }: EntryProps) => {
   const { logs, setLogs, isLoading, loadError, retry } = useDogLogs(dogId, null);
   const [selectedType, setSelectedType] = useState<LogType>("meal");
   const [eventAt, setEventAt] = useState(toLocalDateTime(new Date()));
+  const [maxEventAt, setMaxEventAt] = useState(() =>
+    toLocalDateTime(new Date()),
+  );
   const [selectedLogDate, setSelectedLogDate] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
+
+  useEffect(() => {
+    const updateMaxEventAt = () => setMaxEventAt(toLocalDateTime(new Date()));
+    const intervalId = window.setInterval(updateMaxEventAt, 30_000);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   const logDays = useMemo(() => groupLogsByDate(logs), [logs]);
   const savedProducts = useMemo(() => getSavedProducts(logs), [logs]);
@@ -351,7 +361,7 @@ export const Entry = ({ dogId }: EntryProps) => {
             id="log-time"
             name="event_at"
             type="datetime-local"
-            max={toLocalDateTime(new Date(pageStartedAt))}
+            max={maxEventAt}
             required
             value={eventAt}
             onChange={(event) => setEventAt(event.target.value)}
