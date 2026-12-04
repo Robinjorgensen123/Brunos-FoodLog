@@ -80,6 +80,8 @@ export const Entry = ({ dogId }: EntryProps) => {
   const [formKey, setFormKey] = useState(0);
   const [quickFillProduct, setQuickFillProduct] =
     useState<SavedProduct | null>(null);
+  const [deletingLogId, setDeletingLogId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     const updateMaxEventAt = () => setMaxEventAt(toLocalDateTime(new Date()));
@@ -309,6 +311,55 @@ export const Entry = ({ dogId }: EntryProps) => {
     setSaveError(null);
     setQuickFillProduct(product);
     setFormKey((key) => key + 1);
+  };
+
+  const handleDeleteLog = async (log: LogEntry) => {
+    const confirmed = window.confirm(
+      `Ta bort loggen från ${new Date(log.event_at).toLocaleString("sv-SE")}?\n\n${getLogLabel(log)}\n\nDet går inte att ångra.`,
+    );
+    if (!confirmed) return;
+
+    setDeleteError(null);
+    setDeletingLogId(log.id);
+    setLogs((currentLogs) =>
+      currentLogs.filter((currentLog) => currentLog.id !== log.id),
+    );
+
+    try {
+      const { error } = await supabase
+        .from("dog_logs")
+        .delete()
+        .eq("id", log.id)
+        .eq("dog_id", dogId)
+        .select("id")
+        .single();
+
+      if (error) {
+        if (error.code === "42501") {
+          throw new Error(
+            "Raderingsbehörighet saknas. Kör den senaste Supabase-migreringen.",
+          );
+        }
+        throw new Error(error.message);
+      }
+    } catch (error: unknown) {
+      setLogs((currentLogs) => {
+        if (currentLogs.some((currentLog) => currentLog.id === log.id)) {
+          return currentLogs;
+        }
+
+        return [...currentLogs, log].sort(
+          (first, second) =>
+            new Date(second.event_at).getTime() -
+            new Date(first.event_at).getTime(),
+        );
+      });
+      setDeleteError(
+        error instanceof Error ? error.message : "Kunde inte ta bort loggen.",
+      );
+    } finally {
+      setDeletingLogId(null);
+    }
   };
 
   return (
@@ -615,6 +666,11 @@ export const Entry = ({ dogId }: EntryProps) => {
             {selectedLogDay && (
               <article className="entry-day-card">
                 <h3>{formatDateKey(selectedLogDay.dateKey)}</h3>
+                {deleteError && (
+                  <p className="entry-error" role="alert">
+                    Kunde inte ta bort loggen: {deleteError}
+                  </p>
+                )}
                 <ul className="entry-history">
                   {selectedLogDay.logs.map((log) => (
                     <li key={log.id}>
@@ -636,6 +692,15 @@ export const Entry = ({ dogId }: EntryProps) => {
                           }
                         />
                       )}
+                      <button
+                        type="button"
+                        className="entry-history-delete"
+                        aria-label={`Ta bort logg: ${getLogLabel(log)}`}
+                        disabled={deletingLogId !== null}
+                        onClick={() => void handleDeleteLog(log)}
+                      >
+                        {deletingLogId === log.id ? "Tar bort..." : "Ta bort"}
+                      </button>
                     </li>
                   ))}
                 </ul>

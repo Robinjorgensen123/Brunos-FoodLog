@@ -5,7 +5,8 @@ hunden hittar ute samt beteenden. Hundprofilen innehåller namn, födelsedatum,
 ras, vikt och valfri bild. Uppgifterna och bilden kan ändras efter
 registrering. HEIC- och HEIF-bilder från iPhone konverteras automatiskt till
 JPEG vid uppladdning. Loggar sparas per hund i Supabase. Statistiken kan visa
-de senaste 30, 90 eller 365 dagarna.
+de senaste 30, 90 eller 365 dagarna samt alla loggar. I läget alla loggar visas
+även avvikande bajs och loggade magbesvär grupperade efter svenska årstider.
 
 Navigeringen skiljer på dagboken och den enklare statistiksidan. Den visar
 fördelning av avföringens konsistens och automatiskt jämför hur ofta en viss
@@ -19,8 +20,9 @@ På statistiksidan går det att slå på en förhandsvisning med exempeldata. De
 visas bara lokalt och sparas inte i databasen.
 
 Måltider och godis kan sparas med märke och förpackningsbild. Tidigare
-registrerade produkter finns som snabbknappar som sparar en ny logg med den
-senast använda mängden och aktuell tid.
+registrerade produkter finns som snabbknappar som fyller i formuläret med
+produktens senast använda mängd. Granska uppgifterna och spara loggen när de
+stämmer. Enskilda loggar kan tas bort från dagboken efter bekräftelse.
 
 ## Kom igång
 

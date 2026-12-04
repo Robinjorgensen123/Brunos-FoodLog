@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import type { LogEntry } from "../../interface/interface";
 import {
   findPotentialPatterns,
   isFlaggedConsistency,
@@ -18,22 +19,47 @@ interface CountRow {
   percentage: number;
 }
 
+interface SeasonSummaryRow {
+  key: SeasonKey;
+  label: string;
+  years: number[];
+  stoolCount: number;
+  abnormalStoolCount: number;
+  abnormalStoolPercentage: number | null;
+  symptomCount: number;
+}
+
+const seasons = [
+  { key: "winter", label: "Vinter" },
+  { key: "spring", label: "Vår" },
+  { key: "summer", label: "Sommar" },
+  { key: "autumn", label: "Höst" },
+] as const;
+
+type SeasonKey = (typeof seasons)[number]["key"];
+
 const pageStartedAt = new Date();
 
 export const Statistics = ({ dogId }: StatisticsProps) => {
-  const { logs, isLoading, loadError, retry } = useDogLogs(dogId, 365);
-  const [periodDays, setPeriodDays] = useState<30 | 90 | 365>(30);
+  const { logs, isLoading, loadError, retry } = useDogLogs(dogId, null);
+  const [periodDays, setPeriodDays] = useState<30 | 90 | 365 | "all">(30);
   const [showExampleLogs, setShowExampleLogs] = useState(false);
   const visibleLogs = useMemo(
     () => (showExampleLogs ? createMockDogLogs(pageStartedAt) : logs),
     [logs, showExampleLogs],
   );
   const periodLogs = useMemo(() => {
+    if (periodDays === "all") return visibleLogs;
+
     const threshold = pageStartedAt.getTime() - periodDays * 24 * 60 * 60 * 1000;
     return visibleLogs.filter(
       (log) => new Date(log.event_at).getTime() >= threshold,
     );
   }, [visibleLogs, periodDays]);
+  const seasonSummary = useMemo(
+    () => makeSeasonSummary(visibleLogs),
+    [visibleLogs],
+  );
 
   const stools = periodLogs.filter((log) => log.event_type === "stool");
   const looseStools = stools.filter((log) => isLooseStool(log.stool_consistency));
@@ -76,19 +102,23 @@ export const Statistics = ({ dogId }: StatisticsProps) => {
             Period
             <select
               value={periodDays}
-              onChange={(event) =>
+              onChange={(event) => {
+                const value = event.target.value;
                 setPeriodDays(
-                  event.target.value === "365"
-                    ? 365
-                    : event.target.value === "90"
-                      ? 90
-                      : 30,
-                )
-              }
+                  value === "all"
+                    ? "all"
+                    : value === "365"
+                      ? 365
+                      : value === "90"
+                        ? 90
+                        : 30,
+                );
+              }}
             >
               <option value={30}>Senaste 30 dagarna</option>
               <option value={90}>Senaste 90 dagarna</option>
               <option value={365}>Senaste året</option>
+              <option value="all">Alla loggar</option>
             </select>
           </label>
         </div>
@@ -132,6 +162,49 @@ export const Statistics = ({ dogId }: StatisticsProps) => {
               <strong>{symptoms.length}</strong> loggade magbesvär
             </p>
           </section>
+
+          {periodDays === "all" && (
+            <section className="statistics-panel">
+              <h2>Årstidsöversikt</h2>
+              <p className="statistics-note">
+                Datum från alla loggar grupperas efter svenska meteorologiska
+                årstider: vinter (december–februari), vår (mars–maj), sommar
+                (juni–augusti) och höst (september–november). December räknas
+                till vintern som slutar året efter.
+              </p>
+              <div className="statistics-table-wrap">
+                <table className="statistics-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Årstid</th>
+                      <th scope="col">År med data</th>
+                      <th scope="col">Avvikande bajs</th>
+                      <th scope="col">Magbesvär loggade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {seasonSummary.map((season) => (
+                      <tr key={season.key}>
+                        <th scope="row">{season.label}</th>
+                        <td>{season.years.length ? season.years.join(", ") : "–"}</td>
+                        <td>
+                          {season.abnormalStoolPercentage === null
+                            ? "Inga bajsloggar"
+                            : `${season.abnormalStoolCount}/${season.stoolCount} (${season.abnormalStoolPercentage}%)`}
+                        </td>
+                        <td>{season.symptomCount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="statistics-note">
+                Andelen avvikande bajs räknas av alla bajsloggar för årstiden.
+                För att se om ett mönster återkommer behövs loggar från samma
+                årstid under flera år. Detta visar mönster, inte orsak.
+              </p>
+            </section>
+          )}
 
           {flaggedPatterns.length > 0 && (
             <section className="statistics-auto-flag" role="status">
@@ -196,8 +269,9 @@ export const Statistics = ({ dogId }: StatisticsProps) => {
               <p>Inga bajsloggar i perioden.</p>
             )}
             <p className="statistics-note">
-              Lös, vattnig, slemmig, röd och svart markeras som avvikelser i
-              översikten – det är inte en medicinsk bedömning.
+              Lös, vattnig, hård, slemmig eller annan avvikande konsistens samt
+              röd, svart eller annan avvikande färg räknas som avvikande. Det
+              är inte en medicinsk bedömning.
             </p>
           </section>
 
@@ -280,6 +354,47 @@ const makeDistribution = (
       count,
       percentage: total ? Math.round((count / total) * 100) : 0,
     }));
+};
+
+const makeSeasonSummary = (logs: LogEntry[]): SeasonSummaryRow[] =>
+  seasons.map((season) => {
+    const seasonLogs = logs.filter(
+      (log) => getSeason(new Date(log.event_at)).key === season.key,
+    );
+    const stools = seasonLogs.filter((log) => log.event_type === "stool");
+    const abnormalStools = stools.filter(isDigestiveIssue);
+    const years = Array.from(
+      new Set(seasonLogs.map((log) => getSeason(new Date(log.event_at)).year)),
+    ).sort((first, second) => first - second);
+
+    return {
+      ...season,
+      years,
+      stoolCount: stools.length,
+      abnormalStoolCount: abnormalStools.length,
+      abnormalStoolPercentage: stools.length
+        ? Math.round((abnormalStools.length / stools.length) * 100)
+        : null,
+      symptomCount: seasonLogs.filter((log) => log.event_type === "symptom")
+        .length,
+    };
+  });
+
+const getSeason = (date: Date): { key: SeasonKey; year: number } => {
+  const month = date.getMonth();
+  const key: SeasonKey =
+    month === 11 || month <= 1
+      ? "winter"
+      : month <= 4
+        ? "spring"
+        : month <= 7
+          ? "summer"
+          : "autumn";
+
+  return {
+    key,
+    year: month === 11 ? date.getFullYear() + 1 : date.getFullYear(),
+  };
 };
 
 const isLooseStool = (consistency: string | null) =>
